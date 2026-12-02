@@ -1,6 +1,8 @@
 // Reine Datentypen. Der komplette Spielzustand ist ein einfaches, JSON-serialisierbares
 // Objekt (MatchState) – Voraussetzung für Speichern, Replays und späteren Multiplayer.
 
+import type { Equipment } from './items';
+
 export type TeamId = 'home' | 'away';
 
 export type UnitKind = 'knight' | 'goblin' | 'orc' | 'dragon';
@@ -23,6 +25,8 @@ export interface Unit extends Body {
   atk: number;
   shotPower: number;
   active: boolean;
+  /** Gegnerstufe (1 = Grundwerte). */
+  tier: number;
   /** Index in der Formation – bestimmt den Platz beim Anstoß. */
   slot: number;
 }
@@ -34,6 +38,10 @@ export interface FormationSlot {
   /** Normierte Position (0..1) aus Sicht des Heimteams, das unten verteidigt. */
   x: number;
   y: number;
+  /** Stufe der Einheit (Standard 1). */
+  tier?: number;
+  /** Angelegte Ausrüstung (Gegenstands-IDs, bleibt serialisierbar). */
+  equipment?: Equipment;
 }
 
 /** Rein optische Variante eines Teams (z. B. schwarze Rüstungen). */

@@ -71,3 +71,13 @@ export const RULES = {
   /** true: Nach jedem Tor bekommen alle Einheiten volle HP und KO-Einheiten kehren zurück. */
   RESTORE_ON_KICKOFF: false,
 } as const;
+
+export const RPG = {
+  /** Gegnerstufen pro Gegnertyp (Stufe 1 … MAX_TIER). */
+  MAX_TIER: 3,
+  /** So viele Exemplare eines Gegenstands kann man höchstens besitzen (eins pro Ritter). */
+  MAX_ITEM_COPIES: 3,
+  /** Grenzen für den Schusskraft-Faktor nach allen Boni. */
+  MIN_SHOT_POWER: 0.6,
+  MAX_SHOT_POWER: 1.4,
+} as const;

@@ -5,7 +5,7 @@ import type { Ball, Unit } from '../src/core/types';
 
 function unit(id: number, x: number, y: number, extra: Partial<Unit> = {}): Unit {
   return {
-    id, team: 'home', kind: 'knight', slot: 0, x, y, vx: 0, vy: 0, radius: 66, mass: 1,
+    id, team: 'home', kind: 'knight', slot: 0, tier: 1, x, y, vx: 0, vy: 0, radius: 66, mass: 1,
     hp: 3, maxHp: 3, atk: 1, shotPower: 1, active: true, ...extra,
   };
 }

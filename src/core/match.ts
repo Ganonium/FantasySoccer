@@ -2,7 +2,7 @@ import { BALL, COMBAT, FIELD, PHYSICS, RULES, SHOT } from './config';
 import { allAtRest, physicsTick, type UnitContact } from './physics';
 import type { GameEvent, MatchSetup, MatchState, TeamId, Unit } from './types';
 import { otherTeam } from './types';
-import { UNIT_TYPES, unitMass } from './units';
+import { clampTier, unitStats } from './units';
 
 /** Ab dieser Aufprallgeschwindigkeit wird ein Stoß als Ereignis gemeldet (z. B. für Sound). */
 const IMPACT_EVENT_MIN_SPEED = 80;
@@ -12,11 +12,11 @@ export function createMatch(setup: MatchSetup): MatchState {
   let id = 0;
   for (const team of ['home', 'away'] as const) {
     setup[team].formation.forEach((slot, i) => {
-      const t = UNIT_TYPES[slot.kind];
+      const t = unitStats(slot.kind, slot.tier, slot.equipment);
       units.push({
-        id: id++, team, kind: slot.kind, slot: i,
+        id: id++, team, kind: slot.kind, slot: i, tier: clampTier(slot.tier),
         x: 0, y: 0, vx: 0, vy: 0,
-        radius: t.radius, mass: unitMass(t),
+        radius: t.radius, mass: t.mass,
         hp: t.hp, maxHp: t.hp, atk: t.atk, shotPower: t.shotPower,
         active: true,
       });
