@@ -28,8 +28,8 @@ body {
   padding: 8px 12px 4px;
 }
 #hud[hidden] { display: none; }
-.score-block { display: flex; flex-direction: column; align-items: center; gap: 1px; }
-.score-label { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: rgba(255,255,255,0.4); }
+.score-block { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; }
+.score-label { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: rgba(255,255,255,0.4); }
 .score-number { font-size: 30px; font-weight: 800; line-height: 1; }
 #turn { font-size: 12px; letter-spacing: 1px; text-transform: uppercase; text-align: center; min-width: 110px; }
 #quit {
@@ -52,25 +52,69 @@ body {
   position: fixed; inset: 0; z-index: 20;
   background: rgba(5,10,14,0.94);
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 18px; padding: 24px 16px; overflow-y: auto;
+  gap: 18px; padding: 24px 16px; overflow-y: auto; touch-action: pan-y;
 }
 .overlay[hidden] { display: none; }
+/* Zentriert, solange der Inhalt passt – sonst von oben scrollbar statt oben abgeschnitten. */
+.overlay > :first-child { margin-top: auto; }
+.overlay > :last-child { margin-bottom: auto; }
 .overlay h1 { font-size: 36px; font-weight: 900; letter-spacing: -1px; text-align: center; }
 .overlay .sub { color: rgba(255,255,255,0.5); font-size: 14px; text-align: center; max-width: 320px; line-height: 1.6; }
 
 #levels { list-style: none; display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 360px; }
 .level {
-  width: 100%; text-align: left; cursor: pointer;
+  width: 100%; text-align: left;
   background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
   border-radius: 14px; padding: 14px 16px; color: #fff;
   display: flex; align-items: center; gap: 12px;
 }
 .level .text { flex: 1; display: flex; flex-direction: column; gap: 4px; }
 .level .portrait { width: 64px; height: 64px; flex-shrink: 0; }
-.level:disabled { opacity: 0.35; cursor: default; }
 .level .title { font-size: 17px; font-weight: 800; }
 .level .intro { font-size: 12px; line-height: 1.5; color: rgba(255,255,255,0.55); }
 .level .badge { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: #4fc3f7; }
+.level .tiers { display: flex; gap: 6px; margin-top: 6px; }
+.level .tiers button {
+  flex: 1; padding: 8px 4px; border-radius: 10px; cursor: pointer;
+  background: rgba(79,195,247,0.14); border: 1px solid rgba(79,195,247,0.35);
+  color: #fff; font-size: 12px; font-weight: 700;
+}
+.level .tiers button.done { background: rgba(156,204,101,0.16); border-color: rgba(156,204,101,0.45); }
+.level .tiers button:disabled { opacity: 0.3; cursor: default; }
+
+.armory-btn {
+  padding: 12px 22px; border-radius: 50px; cursor: pointer;
+  background: rgba(255,213,79,0.12); border: 1px solid rgba(255,213,79,0.45);
+  color: #ffd54f; font-size: 15px; font-weight: 800;
+}
+
+#knights { list-style: none; display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 360px; }
+.knight {
+  background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 14px; padding: 12px 14px;
+  display: grid; grid-template-columns: 56px 1fr; gap: 6px 12px; align-items: center;
+}
+.knight .portrait { width: 56px; height: 56px; grid-row: span 2; }
+.knight input {
+  width: 100%; background: none; border: none; border-bottom: 1px solid rgba(255,255,255,0.15);
+  color: #fff; font: inherit; font-size: 17px; font-weight: 800; padding: 2px 0;
+  user-select: text; -webkit-user-select: text;
+}
+.knight input:focus { outline: none; border-bottom-color: #4fc3f7; }
+.knight .stats { font-size: 12px; color: rgba(255,255,255,0.6); }
+.knight .stats b { color: #fff; }
+.knight label { grid-column: 1 / -1; display: grid; grid-template-columns: 56px 1fr; gap: 12px; align-items: center; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: rgba(255,255,255,0.45); }
+.knight select {
+  width: 100%; min-height: 40px; padding: 6px 8px; border-radius: 10px; font: inherit; font-size: 14px;
+  background: #121a20; color: #fff; border: 1px solid rgba(255,255,255,0.15);
+}
+
+.loot {
+  max-width: 320px; text-align: center; font-size: 14px; line-height: 1.6;
+  padding: 10px 16px; border-radius: 14px;
+  background: rgba(255,213,79,0.1); border: 1px solid rgba(255,213,79,0.35); color: #ffe082;
+}
+.loot[hidden] { display: none; }
 
 .easter-eggs { display: flex; gap: 14px; }
 .easter-eggs button {

@@ -27,17 +27,20 @@ Jeder Push auf `main` wird automatisch auf GitHub Pages veröffentlicht, sobald 
 src/core/          Spiellogik ohne DOM – deterministisch und testbar
   config.ts        alle Spielwerte (Feld, Physik, Schuss, Kampf, Regeln)
   types.ts         Datentypen; MatchState ist ein reines, serialisierbares Objekt
-  units.ts         Einheitentypen (Ritter, Goblin, Ork, Drache): Radius, Masse, HP, ATK, Schusskraft
+  units.ts         Einheitentypen (Ritter, Goblin, Ork, Drache) mit Stufen; unitStats() berechnet
+                   die endgültigen Werte aus Grundwerten, Stufe und Ausrüstung
+  items.ts         Waffen und Rüstungen mit ihren Werte-Boni
+  party.ts         Spielstand: Ritter, Inventar, Fortschritt, Ausrüsten, Beute (rein, testbar)
   physics.ts       Kreis-Physik mit festem Zeitschritt, Substeps, Torpfosten
   match.ts         Spielablauf: Schuss → Ausrollen → Zugwechsel, Tore, Rammen/HP, Sieg
   ai.ts            KI: „Geisterball“-Zielen aufs Tor, Rammangriffe, Schwierigkeitsgrade
-  campaign.ts      Teams, Formationen und Kampagnen-Level
+  campaign.ts      Teams, Formationen, Gegner mit Stufen I–III, Beute je Level
   rng.ts           Seed-basierter Zufall
 src/client/        Browser-Teil
   main.ts          Game-Loop, HUD, Menü, Ergebnis-Screen, Service-Worker-Registrierung
   renderer.ts      Canvas-Zeichnung (DPR-scharf, skaliert auf jede Bildschirmgröße)
   input.ts         Billard-Steuerung über Pointer Events
-  progress.ts      Kampagnen-Fortschritt (localStorage)
+  save.ts          Spielstand im localStorage (übernimmt alte v1-Fortschritte)
 public/            PWA-Manifest, Service Worker, Icons
 tests/             Vitest-Tests für Physik, Regeln und KI
 prototype/         ursprünglicher Single-File-Prototyp (nur noch Referenz)
@@ -53,3 +56,12 @@ docs/              Übergabe aus Claude Chat und Review des Prototyps
   Gegner, verliert dieser so viele HP, wie der Rammende ATK hat. Weggestoßene Gegner, die in
   andere Einheiten prallen, richten keinen Schaden an. Bei 0 HP verlässt die Einheit das Feld.
 - Sieg: zuerst `goalsToWin` Tore – oder alle gegnerischen Einheiten vom Feld gerammt.
+
+## Ritter, Ausrüstung & Gegnerstufen
+
+- Jeder Gegner hat drei Stufen (I–III) mit höheren HP/ATK und klügerer KI. Stufe I ist immer
+  spielbar, jede weitere wird durch einen Sieg auf der Stufe davor frei.
+- Jeder Sieg bringt ein Exemplar der Beute des Levels (höchstens 3 pro Gegenstand – eins pro Ritter).
+- In der **Waffenkammer** bekommen die drei Ritter Namen, eine Waffe (ATK) und eine Rüstung (HP).
+  Manche Teile haben Nebenwirkungen: schwere Rüstung macht standfester, aber den Schuss schwächer.
+- Werte stehen in `src/core/units.ts` (Stufen) und `src/core/items.ts` (Gegenstände).

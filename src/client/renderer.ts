@@ -4,6 +4,8 @@ import type { GameEvent, MatchState, TeamId, TeamLook, Unit } from '../core/type
 import { NO_COSMETICS, type Cosmetics } from './cosmetics';
 import { unitSprite } from './sprites';
 
+const TIER_LABELS = ['I', 'II', 'III', 'IV', 'V'];
+
 /** Rand um Feld und Tore in Feld-Einheiten. */
 const MARGIN = 16;
 const WORLD = {
@@ -250,7 +252,8 @@ export class Renderer {
     ctx.strokeStyle = 'rgba(10,14,16,0.9)';
     ctx.stroke();
     ctx.shadowBlur = 0;
-    const segGap = 0.1;
+    // Bei vielen HP (Ausrüstung, hohe Gegnerstufen) schmalere Lücken, damit Segmente lesbar bleiben.
+    const segGap = Math.min(0.1, 0.8 / u.maxHp);
     const seg = (Math.PI * 2) / u.maxHp;
     ctx.lineWidth = r * (selected ? 0.12 : 0.09);
     for (let i = 0; i < u.maxHp; i++) {
@@ -260,7 +263,28 @@ export class Renderer {
       ctx.strokeStyle = i < u.hp ? color : 'rgba(255,255,255,0.12)';
       ctx.stroke();
     }
+    if (u.tier > 1) this.drawTierBadge(u.tier, r, color);
     ctx.restore();
+  }
+
+  /** Abzeichen mit römischer Stufenzahl unten rechts an der Einheit. */
+  private drawTierBadge(tier: number, r: number, color: string): void {
+    const ctx = this.ctx;
+    const br = Math.max(16, r * 0.3);
+    const bx = r * 0.7;
+    const by = r * 0.7;
+    ctx.beginPath();
+    ctx.arc(bx, by, br, 0, Math.PI * 2);
+    ctx.fillStyle = '#10161a';
+    ctx.fill();
+    ctx.lineWidth = br * 0.18;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+    ctx.fillStyle = '#ffd54f';
+    ctx.font = `800 ${Math.round(br * 1.05)}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(TIER_LABELS[tier - 1] ?? String(tier), bx, by + br * 0.06);
   }
 
   private drawBall(x: number, y: number, r: number): void {

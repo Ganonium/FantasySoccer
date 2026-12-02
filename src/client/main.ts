@@ -1,14 +1,17 @@
 import './style.css';
 import { AI_PROFILES, planShot, type AiProfile } from '../core/ai';
-import { CAMPAIGN, type Level } from '../core/campaign';
-import { PHYSICS, SHOT } from '../core/config';
+import { CAMPAIGN, isUnlocked, nextLevel, OPPONENTS, withHome, type Level } from '../core/campaign';
+import { PHYSICS, RPG, SHOT } from '../core/config';
+import { describeBonus, getItem, type ItemId, type ItemSlot } from '../core/items';
 import { activeUnits, createMatch, maxShotSpeed, shoot, tick } from '../core/match';
 import { createRng } from '../core/rng';
 import type { GameEvent, MatchState, TeamId } from '../core/types';
 import { loadCosmetics, saveCosmetics, skinText, type Cosmetics } from './cosmetics';
 import { Input } from './input';
-import { loadProgress, markCompleted } from './progress';
+import { equip, freeCount, heroTeam, KNIGHT_NAME_MAX, ownedItems, recordVictory, renameKnight, type SaveData } from '../core/party';
+import { unitStats } from '../core/units';
 import { Renderer } from './renderer';
+import { loadSave, storeSave } from './save';
 import { unitSprite } from './sprites';
 
 /** Das Heimteam spielt der Mensch, das Auswärtsteam die KI. */
@@ -52,13 +55,14 @@ class Game {
     this.profile = AI_PROFILES[level.difficulty];
     const seed = (Math.random() * 2 ** 32) >>> 0;
     this.rng = createRng(seed);
-    this.state = createMatch(level.setup);
+    const setup = withHome(level, heroTeam(save));
+    this.state = createMatch(setup);
     this.input.reset();
     this.acc = 0;
-    $('name-home').textContent = skinText(level.setup.home.name, cosmetics);
-    $('name-away').textContent = skinText(level.setup.away.name, cosmetics);
-    $('score-home').style.color = level.setup.home.color;
-    $('score-away').style.color = level.setup.away.color;
+    $('name-home').textContent = skinText(setup.home.name, cosmetics);
+    $('name-away').textContent = skinText(setup.away.name, cosmetics);
+    $('score-home').style.color = setup.home.color;
+    $('score-away').style.color = setup.away.color;
     this.updateHud();
     if (!this.running) {
       this.running = true;
@@ -112,8 +116,14 @@ class Game {
       } else if (e.type === 'over') {
         this.input.reset();
         const level = this.level;
-        if (e.winner === HUMAN && level) markCompleted(level.id);
-        window.setTimeout(() => { if (this.state === state) showResult(state, level); }, 900);
+        let loot: ItemId | null = null;
+        if (e.winner === HUMAN && level) {
+          const res = recordVictory(save, level);
+          save = res.save;
+          loot = res.loot;
+          storeSave(save);
+        }
+        window.setTimeout(() => { if (this.state === state) showResult(state, level, loot); }, 900);
       }
     }
     this.updateHud();
@@ -144,11 +154,18 @@ class Game {
   }
 }
 
-// ── Menü & Ergebnis ──────────────────────────────────────────────────────────
+// ── Menü, Waffenkammer & Ergebnis ───────────────────────────────────────────
 
+let save: SaveData = loadSave();
 const game = new Game($<HTMLCanvasElement>('canvas'));
 let cosmetics: Cosmetics = loadCosmetics();
 game.renderer.cosmetics = cosmetics;
+
+const OVERLAYS = ['menu', 'armory', 'result'] as const;
+function showOverlay(id: (typeof OVERLAYS)[number] | null): void {
+  for (const o of OVERLAYS) $(o).hidden = o !== id;
+  $('hud').hidden = id !== null;
+}
 
 // Easter Egg: Knöpfe unten im Menü schalten die Verkleidungen der Ritter um.
 function setupEasterEggs(): void {
@@ -166,40 +183,129 @@ function setupEasterEggs(): void {
   }
 }
 
+const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
+const romanTier = (tier: number) => ROMAN[tier - 1] ?? String(tier);
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  if (className) e.className = className;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
 function showMenu(): void {
   game.stop();
-  $('hud').hidden = true;
-  $('result').hidden = true;
-  const { completed } = loadProgress();
+  showOverlay('menu');
   const list = $('levels');
   list.replaceChildren();
-  CAMPAIGN.forEach((level, i) => {
-    const li = document.createElement('li');
-    const btn = document.createElement('button');
-    btn.className = 'level';
-    // Alle Gegner sind frei wählbar – keine feste Reihenfolge, damit sich jeder einzeln spielen lässt.
-    const badge = completed.includes(level.id) ? '✓ Geschafft' : `Kapitel ${i + 1}`;
-    btn.innerHTML = `<span class="text"><span class="badge"></span><span class="title"></span><span class="intro"></span></span><img class="portrait" alt="" />`;
-    const away = level.setup.away;
-    btn.querySelector<HTMLImageElement>('.portrait')!.src = unitSprite(away.formation[0]!.kind, away.color, away.look, cosmetics).toDataURL();
-    btn.querySelector('.badge')!.textContent = badge;
-    btn.querySelector('.title')!.textContent = level.title;
-    btn.querySelector('.intro')!.textContent = skinText(level.intro, cosmetics);
-    btn.addEventListener('click', () => play(level));
-    li.append(btn);
+  // Jeder Gegner ist frei wählbar; höhere Stufen werden durch Siege auf der Stufe davor frei.
+  for (const opp of OPPONENTS) {
+    const levels = CAMPAIGN.filter(l => l.opponentId === opp.id);
+    const done = levels.filter(l => save.completed.includes(l.id)).length;
+    const card = el('div', 'level');
+    const text = el('span', 'text');
+    text.append(
+      el('span', 'badge', done ? `${done}/${levels.length} Stufen geschafft` : 'Neu'),
+      el('span', 'title', opp.title),
+      el('span', 'intro', skinText(opp.intro, cosmetics)),
+    );
+    const tiers = el('span', 'tiers');
+    for (const level of levels) {
+      const won = save.completed.includes(level.id);
+      const open = isUnlocked(level, save.completed);
+      const btn = el('button', won ? 'done' : '', `${open ? '' : '🔒 '}Stufe ${romanTier(level.tier)}${won ? ' ✓' : ''}`);
+      btn.disabled = !open;
+      btn.title = open ? level.setup.away.name : 'Erst die Stufe davor gewinnen';
+      btn.addEventListener('click', () => play(level));
+      tiers.append(btn);
+    }
+    text.append(tiers);
+    const portrait = el('img', 'portrait');
+    portrait.alt = '';
+    portrait.src = unitSprite(opp.team.formation[0]!.kind, opp.team.color, opp.team.look, cosmetics).toDataURL();
+    card.append(text, portrait);
+    const li = el('li');
+    li.append(card);
+    list.append(li);
+  }
+}
+
+const SLOTS: Array<[ItemSlot, string]> = [['weapon', 'Waffe'], ['armor', 'Rüstung']];
+
+function formatStats(knight: number): string {
+  const s = unitStats('knight', 1, save.knights[knight]?.equipment);
+  return `HP <b>${s.hp}</b> · ATK <b>${s.atk}</b> · Schuss <b>${Math.round(s.shotPower * 100)} %</b>`;
+}
+
+let armoryReturn: () => void = showMenu;
+
+function showArmory(onClose: () => void = showMenu): void {
+  game.stop();
+  armoryReturn = onClose;
+  showOverlay('armory');
+  const list = $('knights');
+  list.replaceChildren();
+  const portraitSrc = unitSprite('knight', heroTeam(save).color, undefined, cosmetics).toDataURL();
+
+  save.knights.forEach((knight, i) => {
+    const li = el('li', 'knight');
+    const portrait = el('img', 'portrait');
+    portrait.alt = '';
+    portrait.src = portraitSrc;
+
+    const name = el('input');
+    name.value = knight.name;
+    name.maxLength = KNIGHT_NAME_MAX;
+    name.setAttribute('aria-label', `Name von Ritter ${i + 1}`);
+    name.addEventListener('change', () => {
+      save = renameKnight(save, i, name.value);
+      name.value = save.knights[i]!.name;
+      storeSave(save);
+    });
+
+    const stats = el('span', 'stats');
+    stats.innerHTML = formatStats(i);
+    li.append(portrait, name, stats);
+
+    for (const [slot, label] of SLOTS) {
+      const wrap = el('label', '', label);
+      const select = el('select');
+      const none = el('option', '', '– ohne –');
+      none.value = '';
+      select.append(none);
+      for (const id of ownedItems(save, slot)) {
+        const item = getItem(id);
+        const free = freeCount(save, id, i);
+        const opt = el('option', '', `${item.name} (${describeBonus(item.bonus)})${free > 0 ? '' : ' – vergeben'}`);
+        opt.value = id;
+        opt.disabled = free < 1;
+        select.append(opt);
+      }
+      select.value = knight.equipment[slot] ?? '';
+      select.addEventListener('change', () => {
+        save = equip(save, i, slot, (select.value || null) as ItemId | null);
+        storeSave(save);
+        // Neu aufbauen: Verfügbarkeit der anderen Ritter hat sich geändert.
+        showArmory(armoryReturn);
+      });
+      wrap.append(select);
+      li.append(wrap);
+    }
     list.append(li);
   });
-  $('menu').hidden = false;
+
+  if (!ownedItems(save, 'weapon').length && !ownedItems(save, 'armor').length) {
+    const hint = el('li', 'sub', 'Noch keine Beute – gewinne ein Spiel, um Ausrüstung zu erhalten.');
+    list.append(hint);
+  }
 }
 
 function play(level: Level): void {
-  $('menu').hidden = true;
-  $('result').hidden = true;
-  $('hud').hidden = false;
+  showOverlay(null);
   game.start(level);
 }
 
-function showResult(state: MatchState, level: Level | null): void {
+function showResult(state: MatchState, level: Level | null, loot: ItemId | null): void {
   const won = state.winner === HUMAN;
   $('result-title').textContent = won ? 'Sieg!' : 'Niederlage';
   $('result-text').textContent =
@@ -209,17 +315,30 @@ function showResult(state: MatchState, level: Level | null): void {
         : 'Deine Mannschaft wurde komplett vom Feld gerammt.'
       : `Endstand ${state.score.home} : ${state.score.away}`;
 
-  const idx = level ? CAMPAIGN.indexOf(level) : -1;
-  const next = CAMPAIGN[idx + 1];
+  const lootEl = $('result-loot');
+  lootEl.hidden = !won;
+  if (won) {
+    if (loot) {
+      const item = getItem(loot);
+      lootEl.textContent = `Beute: ${item.name} (${describeBonus(item.bonus)})`;
+    } else if (level) {
+      lootEl.textContent = `Von „${getItem(level.loot).name}“ besitzt du schon ${RPG.MAX_ITEM_COPIES} Stück.`;
+    }
+  }
+
+  const next = won && level ? nextLevel(level) : undefined;
   const nextBtn = $<HTMLButtonElement>('next');
-  nextBtn.hidden = !(won && next);
+  nextBtn.hidden = !next;
   nextBtn.onclick = () => next && play(next);
   $('retry').onclick = () => level && play(level);
-  $('result').hidden = false;
+  $('result-armory').onclick = () => showArmory(() => showResult(state, level, loot));
+  showOverlay('result');
 }
 
 $('to-menu').addEventListener('click', showMenu);
 $('quit').addEventListener('click', showMenu);
+$('open-armory').addEventListener('click', () => showArmory());
+$('armory-back').addEventListener('click', () => armoryReturn());
 setupEasterEggs();
 showMenu();
 

@@ -30,6 +30,7 @@
   <section id="menu" class="overlay">
     <h1>FantasySoccer</h1>
     <p class="sub">Tippe einen deiner Spieler an, zieh zurück und lass los.<br />Ramm Gegner vom Feld – oder schieß den Ball ins obere Tor.</p>
+    <button id="open-armory" class="armory-btn">⚔️ Waffenkammer</button>
     <ol id="levels"></ol>
     <div class="easter-eggs">
       <button id="egg-unicorn" aria-pressed="false" aria-label="Einhorn-Modus" title="Einhorn-Modus">🦄</button>
@@ -37,12 +38,23 @@
     </div>
   </section>
 
+  <section id="armory" class="overlay" hidden>
+    <h1>Waffenkammer</h1>
+    <p class="sub">Rüste deine Ritter mit erbeuteten Waffen und Rüstungen aus. Jeder Sieg bringt Beute.</p>
+    <ol id="knights"></ol>
+    <div class="buttons">
+      <button id="armory-back">Fertig</button>
+    </div>
+  </section>
+
   <section id="result" class="overlay" hidden>
     <h1 id="result-title"></h1>
     <p class="sub" id="result-text"></p>
+    <p class="loot" id="result-loot" hidden></p>
     <div class="buttons">
       <button id="retry">Nochmal</button>
       <button id="next" class="secondary">Weiter</button>
+      <button id="result-armory" class="secondary">Waffenkammer</button>
       <button id="to-menu" class="secondary">Menü</button>
     </div>
   </section>

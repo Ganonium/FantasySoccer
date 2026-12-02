@@ -21,7 +21,7 @@ function runUntilAim(state: MatchState, maxSeconds = 30): GameEvent[] {
 
 describe('Zugablauf', () => {
   it('wechselt nach dem Ausrollen das Team', () => {
-    const s = createMatch(level('training').setup);
+    const s = createMatch(level('training-1').setup);
     expect(s.turn).toBe('home');
     const u = activeUnits(s, 'home')[0]!;
     expect(shoot(s, 'home', u.id, 0, -300)).toHaveLength(1);
@@ -32,7 +32,7 @@ describe('Zugablauf', () => {
   });
 
   it('ignoriert Schüsse außerhalb des eigenen Zuges', () => {
-    const s = createMatch(level('training').setup);
+    const s = createMatch(level('training-1').setup);
     const enemy = activeUnits(s, 'away')[0]!;
     expect(shoot(s, 'away', enemy.id, 0, 500)).toEqual([]);
     const own = activeUnits(s, 'home')[0]!;
@@ -42,7 +42,7 @@ describe('Zugablauf', () => {
   });
 
   it('begrenzt die Schussgeschwindigkeit', () => {
-    const s = createMatch(level('training').setup);
+    const s = createMatch(level('training-1').setup);
     const u = activeUnits(s, 'home')[0]!;
     const [e] = shoot(s, 'home', u.id, 0, -1e9);
     expect(e?.type === 'shot' && e.speed).toBeLessThanOrEqual(2900 * u.shotPower + 1e-6);
@@ -51,7 +51,7 @@ describe('Zugablauf', () => {
 
 describe('Tore', () => {
   it('zählt ein Tor, pausiert und gibt dem Gegner den Anstoß', () => {
-    const s = createMatch(level('training').setup);
+    const s = createMatch(level('training-1').setup);
     s.ball.x = FIELD.width / 2;
     s.ball.y = 60;
     const u = activeUnits(s, 'home')[1]!;
@@ -66,7 +66,7 @@ describe('Tore', () => {
   });
 
   it('beendet das Spiel bei goalsToWin', () => {
-    const s = createMatch(level('training').setup);
+    const s = createMatch(level('training-1').setup);
     s.score.home = s.setup.goalsToWin - 1;
     s.ball.y = 60;
     s.ball.x = FIELD.width / 2;
@@ -81,7 +81,7 @@ describe('Tore', () => {
 
 describe('HP/ATK – Rammen', () => {
   function setupRam(attackerSpeed: number) {
-    const s = createMatch(level('orcs').setup);
+    const s = createMatch(level('orcs-1').setup);
     const attacker = activeUnits(s, 'home')[0]!;
     const target = activeUnits(s, 'away')[0]!;
     attacker.x = 450; attacker.y = 1000;
@@ -107,7 +107,7 @@ describe('HP/ATK – Rammen', () => {
   });
 
   it('verletzt niemanden, wenn ein weggestoßener Gegner in eine andere Einheit prallt', () => {
-    const s = createMatch(level('goblins').setup);
+    const s = createMatch(level('goblins-1').setup);
     const [attacker, bystander] = activeUnits(s, 'home') as [Unit, Unit];
     const goblin = activeUnits(s, 'away')[0]!;
     for (const u of activeUnits(s)) { u.x = 80 + u.id * 10; u.y = 80; } // aus dem Weg
@@ -132,7 +132,7 @@ describe('HP/ATK – Rammen', () => {
   });
 
   it('gewinnt per K.O., wenn kein Gegner mehr steht', () => {
-    const s = createMatch(level('orcs').setup);
+    const s = createMatch(level('orcs-1').setup);
     for (const u of activeUnits(s, 'away')) u.active = false;
     const ev = tick(s);
     expect(s.phase).toBe('over');
@@ -155,7 +155,7 @@ describe('Spielfeld-Regeln', () => {
   });
 
   it('legt einen im 5-Meter-Raum liegenden Ball auf dessen Ecke (Abstoß)', () => {
-    const s = createMatch(level('training').setup);
+    const s = createMatch(level('training-1').setup);
     const u = activeUnits(s, 'home')[0]!;
     shoot(s, 'home', u.id, 0, -50); // kurzer Zug, Ball bleibt liegen
     s.ball.x = FIELD.width / 2 - 40;
@@ -179,7 +179,7 @@ describe('KI', () => {
   });
 
   it('trifft aus guter Position den Ball Richtung Tor', () => {
-    const s = createMatch({ ...level('training').setup, firstKickoff: 'away' });
+    const s = createMatch({ ...level('training-1').setup, firstKickoff: 'away' });
     s.ball.x = FIELD.width / 2;
     s.ball.y = 1000;
     // Den mittleren Verteidiger aus der Schusslinie nehmen.
@@ -194,7 +194,7 @@ describe('KI', () => {
 
   it('ist deterministisch: gleicher Seed, gleiches Spiel', () => {
     const play = () => {
-      const s = createMatch(level('goblins').setup);
+      const s = createMatch(level('goblins-1').setup);
       const rng = createRng(42);
       for (let turn = 0; turn < 12 && s.phase !== 'over'; turn++) {
         const shot = planShot(s, s.turn, AI_PROFILES.normal, rng)!;
